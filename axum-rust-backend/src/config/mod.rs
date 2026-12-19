@@ -42,11 +42,11 @@ impl AppConfig {
     pub fn from_env() -> Result<Self, ConfigError> {
         Ok(Self {
             port: parse_env("PORT")?,
-            app_env: parse_env::<String>("APP_ENV")?.parse()?,
-            cors_origin: parse_env("CORS_ORIGIN")?,
+            app_env: parse_env("APP_ENV")?,
+            cors_origin: required_env("CORS_ORIGIN")?,
             rate_limit_window_ms: parse_env("RATE_LIMIT_WINDOW_MS")?,
             rate_limit_max: parse_env("RATE_LIMIT_MAX")?,
-            log_level: parse_env("LOG_LEVEL")?,
+            log_level: required_env("LOG_LEVEL")?,
             log_pretty: parse_env("LOG_PRETTY")?,
             trust_proxy: parse_env("TRUST_PROXY")?,
             shutdown_timeout_ms: parse_env("SHUTDOWN_TIMEOUT_MS")?,
@@ -72,12 +72,16 @@ impl AppConfig {
     }
 }
 
+fn required_env(key: &'static str) -> Result<String, ConfigError> {
+    env::var(key).map_err(|_| ConfigError::MissingEnv(key))
+}
+
 fn parse_env<T>(key: &'static str) -> Result<T, ConfigError>
 where
     T: FromStr,
     ConfigError: From<<T as FromStr>::Err>,
 {
-    let raw = env::var(key).map_err(|_| ConfigError::MissingEnv(key))?;
+    let raw = required_env(key)?;
     raw.parse::<T>().map_err(Into::into)
 }
 

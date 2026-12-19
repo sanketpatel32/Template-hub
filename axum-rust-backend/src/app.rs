@@ -48,19 +48,16 @@ pub fn build_app_with_state(state: AppState) -> Router {
         .fallback(not_found)
         .layer(
             ServiceBuilder::new()
-                .layer(middleware::from_fn_with_state(
-                    state.clone(),
-                    map_internal_errors,
-                ))
-                .layer(middleware::from_fn_with_state(state.clone(), rate_limit))
+                .layer(middleware::from_fn(request_context))
+                .layer(middleware::from_fn(security_headers))
+                .layer(cors)
+                .layer(CompressionLayer::new())
                 .layer(middleware::from_fn_with_state(
                     state.clone(),
                     request_logging,
                 ))
-                .layer(CompressionLayer::new())
-                .layer(cors)
-                .layer(middleware::from_fn(security_headers))
-                .layer(middleware::from_fn(request_context)),
+                .layer(middleware::from_fn_with_state(state.clone(), rate_limit))
+                .layer(middleware::from_fn(map_internal_errors)),
         )
         .with_state(state)
 }

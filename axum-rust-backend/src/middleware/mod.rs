@@ -3,9 +3,9 @@ use std::time::Instant;
 use axum::{
     body::Body,
     extract::State,
-    http::{HeaderValue, Request, Response, StatusCode},
+    http::{HeaderValue, Request, StatusCode},
     middleware::Next,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use tracing::{info, warn};
 use uuid::Uuid;

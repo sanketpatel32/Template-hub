@@ -120,12 +120,21 @@ async fn rate_limit_429() {
     let res = app
         .oneshot(
             Request::get("/health")
+                .header("x-request-id", "rate-test")
                 .body(Body::empty())
                 .unwrap_or_else(|e| panic!("request build error: {e}")),
         )
         .await
         .unwrap_or_else(|e| panic!("request run error: {e}"));
     assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(res.headers()["x-request-id"], "rate-test");
+    let bytes = axum::body::to_bytes(res.into_body(), 4096)
+        .await
+        .unwrap_or_else(|e| panic!("to_bytes error: {e}"));
+    let problem: Value =
+        serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("json parse error: {e}"));
+    assert_eq!(problem["requestId"], "rate-test");
 }
 
 #[tokio::test]
@@ -174,8 +183,15 @@ async fn docs_and_openapi_work() {
         .await
         .unwrap_or_else(|e| panic!("request run error: {e}"));
     assert_eq!(openapi.status(), StatusCode::OK);
+    let spec = axum::body::to_bytes(openapi.into_body(), 256 * 1024)
+        .await
+        .unwrap_or_else(|e| panic!("to_bytes error: {e}"));
+    let spec: Value =
+        serde_json::from_slice(&spec).unwrap_or_else(|e| panic!("json parse error: {e}"));
+    assert!(spec["paths"]["/health"]["get"].is_object());
 
-    let docs = app
+    let redirect = app
+        .clone()
         .oneshot(
             Request::get("/docs")
                 .body(Body::empty())
@@ -183,5 +199,20 @@ async fn docs_and_openapi_work() {
         )
         .await
         .unwrap_or_else(|e| panic!("request run error: {e}"));
+    assert_eq!(redirect.status(), StatusCode::SEE_OTHER);
+    assert_eq!(redirect.headers()["location"], "/docs/");
+
+    let docs = app
+        .oneshot(
+            Request::get("/docs/")
+                .body(Body::empty())
+                .unwrap_or_else(|e| panic!("request build error: {e}")),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("request run error: {e}"));
     assert_eq!(docs.status(), StatusCode::OK);
+    let html = axum::body::to_bytes(docs.into_body(), 256 * 1024)
+        .await
+        .unwrap_or_else(|e| panic!("to_bytes error: {e}"));
+    assert!(String::from_utf8_lossy(&html).contains("swagger-ui"));
 }

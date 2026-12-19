@@ -23,7 +23,6 @@ pub fn router() -> Router<AppState> {
         .route("/metrics", get(metrics))
         .route("/api/v1/ping", get(ping))
         .route("/api/v1/fail", get(fail))
-        .route("/openapi.json", get(openapi))
         .merge(SwaggerUi::new("/docs").url("/openapi.json", ApiDoc::openapi()))
 }
 
@@ -49,14 +48,17 @@ async fn ready(
 }
 
 #[utoipa::path(get, path = "/metrics", responses((status = 200, body = String)))]
-async fn metrics(State(state): State<AppState>) -> Result<impl IntoResponse, AppError> {
+async fn metrics(
+    State(state): State<AppState>,
+    context: RequestContext,
+) -> Result<impl IntoResponse, AppError> {
     if !state.config.metrics_enabled {
-        return Err(AppError::not_found("/metrics".to_string()));
+        return Err(AppError::not_found("/metrics".to_string()).with_context(Some(context)));
     }
-    let body = state
-        .metrics
-        .encode()
-        .map_err(|_| AppError::internal("failed to encode metrics", "/metrics".to_string()))?;
+    let body = state.metrics.encode().map_err(|_| {
+        AppError::internal("failed to encode metrics", "/metrics".to_string())
+            .with_context(Some(context))
+    })?;
     Ok((StatusCode::OK, body))
 }
 
@@ -71,8 +73,4 @@ async fn fail(context: RequestContext) -> Result<Json<ApiResponse<PingData>>, Ap
         AppError::internal("simulated failure", "/api/v1/fail".to_string())
             .with_context(Some(context)),
     )
-}
-
-async fn openapi() -> Json<utoipa::openapi::OpenApi> {
-    Json(ApiDoc::openapi())
 }

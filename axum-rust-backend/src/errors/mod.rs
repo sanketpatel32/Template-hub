@@ -26,7 +26,7 @@ pub struct AppError {
     kind: AppErrorKind,
     detail: String,
     instance: String,
-    context: Option<RequestContext>,
+    context: Option<Box<RequestContext>>,
 }
 
 impl AppError {
@@ -67,7 +67,7 @@ impl AppError {
     }
 
     pub fn with_context(mut self, context: Option<RequestContext>) -> Self {
-        self.context = context;
+        self.context = context.map(Box::new);
         self
     }
 
@@ -104,6 +104,8 @@ impl IntoResponse for AppError {
         let status = self.status();
         let (request_id, trace_id, span_id) = self
             .context
+            .as_deref()
+            .cloned()
             .map(|ctx| (ctx.request_id, ctx.trace_id, ctx.span_id))
             .unwrap_or_else(|| {
                 (
@@ -117,8 +119,8 @@ impl IntoResponse for AppError {
             r#type: self.problem_type().to_string(),
             title: self.title().to_string(),
             status: status.as_u16(),
-            detail: self.detail,
-            instance: self.instance,
+            detail: self.detail.clone(),
+            instance: self.instance.clone(),
             request_id: request_id.clone(),
             trace_id: trace_id.clone(),
             span_id: span_id.clone(),

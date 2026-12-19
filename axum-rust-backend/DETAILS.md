@@ -26,7 +26,7 @@ Required:
 9. Error normalization
 
 ## Error contract
-All non-2xx responses are normalized as RFC7807-style `ProblemDetails`:
+Application errors use RFC7807-style `ProblemDetails`. The docs redirect from `/docs` to `/docs/` is a normal HTTP redirect.
 - `type`, `title`, `status`, `detail`, `instance`
 - correlation metadata: `requestId`, `traceId`, `spanId`
 - `timestamp`
@@ -40,7 +40,7 @@ All non-2xx responses are normalized as RFC7807-style `ProblemDetails`:
 ## Runtime lifecycle
 - Readiness state in `AppState`
 - Graceful shutdown with signal handling (`SIGINT`/`SIGTERM`)
-- Shutdown timeout bounded by `SHUTDOWN_TIMEOUT_MS`
+- The server keeps running until a shutdown signal arrives. Only then does `SHUTDOWN_TIMEOUT_MS` limit the wait for active requests. The server returns a timeout error if they do not finish in time.
 
 ## Tooling
 - Format: `cargo fmt`
