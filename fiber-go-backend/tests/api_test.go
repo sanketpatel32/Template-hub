@@ -3,8 +3,10 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,11 +81,28 @@ func TestRateLimit429(t *testing.T) {
 	}
 }
 
-func TestMetrics(t *testing.T) {
-	r := newRuntime()
-	resp, _ := r.App.Test(httptest.NewRequest(http.MethodGet, "/metrics", nil))
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 got %d", resp.StatusCode)
+func TestMetricsAreIsolatedPerRuntime(t *testing.T) {
+	first, second := newRuntime(), newRuntime()
+	request := func(r *app.Runtime, path string) string {
+		t.Helper()
+		resp, err := r.App.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: status=%d err=%v", path, resp.StatusCode, err)
+		}
+		return string(body)
+	}
+	request(first, "/health")
+	const sample = `http_requests_total{method="GET",route="/health",status="200"} 1`
+	if !strings.Contains(request(first, "/metrics"), sample) {
+		t.Fatal("missing health request counter")
+	}
+	if strings.Contains(request(second, "/metrics"), `route="/health"`) {
+		t.Fatal("metrics leaked between runtimes")
 	}
 }
 
@@ -117,5 +136,45 @@ func TestLifecycleHelperBehavior(t *testing.T) {
 	r.Readiness.SetReady(false)
 	if r.Readiness.IsReady() {
 		t.Fatal("runtime readiness should be false")
+	}
+}
+
+func TestListenFailureStopsRuntime(t *testing.T) {
+	cfg := app.TestConfig()
+	cfg.Port = "65536"
+	r := app.New(cfg)
+	done := make(chan error, 1)
+	go func() { done <- r.Run() }()
+	select {
+	case err := <-done:
+		if err == nil || r.Readiness.IsReady() {
+			t.Fatal("failed listener must return an error and stop reporting ready")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("failed listener is still waiting for a shutdown signal")
+	}
+}
+
+func TestMetricsReportErrorResponseStatus(t *testing.T) {
+	r := newRuntime()
+	resp, err := r.App.Test(httptest.NewRequest(http.MethodGet, "/api/v1/test-error", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("unexpected status %d", resp.StatusCode)
+	}
+	metrics, err := r.App.Test(httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metrics.Body.Close()
+	body, err := io.ReadAll(metrics.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `http_requests_total{method="GET",route="/api/v1/test-error",status="500"} 1`) {
+		t.Fatal("request counter did not record the actual error status")
 	}
 }

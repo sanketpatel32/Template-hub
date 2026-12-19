@@ -13,11 +13,23 @@ Production-oriented Fiber API template for Go 1.23+.
 - Tests, linting, formatting, Docker, pre-commit hooks
 
 ## Quick start
+
+Use Go 1.23 or later. From this template directory in Bash, export the included development settings before starting the server. The application reads process environment variables.
+
 ```bash
-cp .env.example .env
-export $(cat .env | xargs)
-go mod tidy
-go run ./cmd/api
+set -a
+source <(tr -d '\r' < .env.example)
+set +a
+go run -mod=readonly ./cmd/api
+```
+
+Check `http://localhost:3000/health` from another terminal. To customize the defaults, copy `.env.example` to `.env`, edit the copy and substitute `.env` in the command above. Only source a file you trust.
+
+## Checks
+
+```bash
+go mod verify
+go test -mod=readonly ./...
 ```
 
 ## Endpoints

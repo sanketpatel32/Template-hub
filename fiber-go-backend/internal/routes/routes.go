@@ -8,6 +8,7 @@ import (
 
 	fiber "github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -22,11 +23,12 @@ const docsHTML = `<!doctype html>
 <script>window.ui = SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui'});</script>
 </body></html>`
 
-func Register(app *fiber.App, h *handlers.Handlers, metricsEnabled bool) {
+func Register(app *fiber.App, h *handlers.Handlers, metricsEnabled bool, registry *prometheus.Registry) {
 	app.Get("/health", h.Health)
 	app.Get("/ready", h.Ready)
 	if metricsEnabled {
-		app.Get("/metrics", adaptor.HTTPHandler(promhttp.Handler()))
+		handler := promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+		app.Get("/metrics", adaptor.HTTPHandler(promhttp.InstrumentMetricHandler(registry, handler)))
 	} else {
 		app.Get("/metrics", func(c *fiber.Ctx) error { return errors.NewNotFound("metrics disabled") })
 	}

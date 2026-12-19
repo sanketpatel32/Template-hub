@@ -53,22 +53,25 @@ func New(cfg config.Config) *Runtime {
 	}))
 
 	h := handlers.New(readiness)
-	routes.Register(app, h, cfg.MetricsEnabled)
+	routes.Register(app, h, cfg.MetricsEnabled, metrics.Registry)
 
 	return &Runtime{App: app, Readiness: readiness, Logger: logger, Cfg: cfg}
 }
 
 func (r *Runtime) Run() error {
-	go func() {
-		_ = r.App.Listen(":" + r.Cfg.Port)
-	}()
-	return r.WaitForShutdown()
-}
-
-func (r *Runtime) WaitForShutdown() error {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	<-sig
+	defer signal.Stop(sig)
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- r.App.Listen(":" + r.Cfg.Port)
+	}()
+	select {
+	case err := <-stopped:
+		r.Readiness.SetReady(false)
+		return err
+	case <-sig:
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), r.Cfg.ShutdownTimeout)
 	defer cancel()
 	return r.Shutdown(ctx)

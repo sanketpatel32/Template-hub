@@ -4,3 +4,6 @@ target
 Dockerfile
 README.md
 DETAILS.md
+.env
+.env.*
+!.env.example
