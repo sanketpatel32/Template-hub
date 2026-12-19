@@ -14,13 +14,13 @@ Each template added to this repo must be self-contained and include the same bas
 
 ### 1) Folder and File Baseline
 
-At minimum, a template should include:
+Use this checklist for new and updated templates. Some earlier templates still lack lockfiles or editor settings.
 
 - `README.md` (lean setup and run)
 - `DETAILS.md` (deep architecture and ops details)
 - `AGENTS.md` (agent workflow/policy for that template)
-- `package.json` with runnable scripts
-- lockfile (for chosen package manager, for Bun use `bun.lock`)
+- A project manifest with runnable commands for the chosen stack, such as `package.json` for Bun or `Cargo.toml` for Rust
+- A committed lockfile when supported by the package manager (for example, `bun.lock` for Bun). Document how to reproduce dependency versions if the stack uses a different mechanism.
 - `tsconfig.json` (if TypeScript template)
 - linter/formatter config (for Bun/TS baseline: `biome.json`)
 - `.env.example`
@@ -28,8 +28,8 @@ At minimum, a template should include:
 - `.editorconfig`
 - `.dockerignore`
 - `Dockerfile`
-- `src/` source directory
-- `tests/` directory
+- Source directories following the framework convention, such as `src/`, `app/` or `internal/`
+- A test directory following the framework convention, such as `tests/` or `src/test/`
 - `.husky/` hooks (or equivalent commit gate)
 
 ### 2) Runtime and Scripts Baseline
@@ -135,7 +135,7 @@ Before opening a PR, templates must pass:
    - what changed,
    - why it changed,
    - how you validated it.
-4. When adding/removing a template, update the root template catalog in [README.md](./README.md).
+4. When adding/removing a template, update the root template catalog in [README.MD](./README.MD).
 
 ## Review Checklist
 
